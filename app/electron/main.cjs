@@ -1,6 +1,6 @@
 /**
  * WorxArt Electron 主进程
- * - 生产：启动本地 Express，数据存安装目录下 data/（如 D:\soft\hoya AI\data）
+ * - 生产：启动本地 Express，数据存安装目录下 data/
  * - 开发：HOYA_DEV=1 时加载 Vite(5173)，数据仍用项目 data/（方便调试）
  */
 const { app, BrowserWindow, dialog } = require('electron')
@@ -156,14 +156,14 @@ function createWindow() {
 
 function setupAutoUpdater() {
   if (!app.isPackaged) return
+  // 独立发行版：未配置更新源（HOYA_UPDATE_URL）时完全跳过 updater，
+  // 避免 electron-updater 找不到 app-update.yml 时的反复报错
+  if (!process.env.HOYA_UPDATE_URL) return
 
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = true
 
-  const feedUrl = process.env.HOYA_UPDATE_URL
-  if (feedUrl) {
-    autoUpdater.setFeedURL({ provider: 'generic', url: feedUrl })
-  }
+  autoUpdater.setFeedURL({ provider: 'generic', url: process.env.HOYA_UPDATE_URL })
 
   autoUpdater.on('update-downloaded', () => {
     dialog.showMessageBox({
@@ -200,7 +200,7 @@ if (!gotLock) {
       createWindow()
       setupAutoUpdater()
     } catch (err) {
-      dialog.showErrorBox('hoya AI 启动失败', String(err.message || err))
+      dialog.showErrorBox('WorxArt 启动失败', String(err.message || err))
       app.quit()
     }
   })
