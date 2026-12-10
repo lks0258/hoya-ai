@@ -58,9 +58,15 @@ npx electron-builder --win nsis
 # 产物：dist-pack/WorxArt-1.6.2-setup.exe
 ```
 
-安装包为离线自包含：`runtime/`（Python 侧车 + Whisper 模型）与 `data/config.example.json`
+安装包为离线自包含：`runtime/`（Python 侧车 + 依赖）与 `data/config.example.json`
 经 `extraResources` 注入 resources 目录，主进程自动探测 `resources/runtime` 与安装根目录
 `runtime/` 两种布局。
+
+> ⚠️ **runtime 二进制说明**：本仓库按通用 git 策略不含编译二进制（`*.pyd/*.dll/*.exe`），
+> 因此仓库中的 `runtime/pylibs` 缺少编译层。打包时需从一份完整参考环境回填
+> （参考打包机：`E:\剧镜\runtime\pylibs` 的同名包目录，版本与本仓库 pydantic 2.14.1 等一致），
+> 回填后 `runtime/python/python.exe -c "import fastapi, faster_whisper, cv2"` 全部通过即为完整。
+> Release 页的安装包已包含完整 runtime。Whisper 模型不随包分发，首次转写时经 hf-mirror 自动下载。
 
 ## 🔑 API Key
 
