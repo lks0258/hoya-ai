@@ -1,0 +1,64 @@
+{
+  "name": "worxart",
+  "private": true,
+  "version": "1.6.2",
+  "description": "WorxArt 多模型 AI 图像创作平台",
+  "author": "WorxArt",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "dependencies": {
+    "@tanstack/react-virtual": "^3.14.6",
+    "electron-updater": "^6.6.2",
+    "express": "^4.22.2",
+    "framer-motion": "^12.40.0",
+    "jszip": "^3.10.1",
+    "lucide-react": "^1.17.0",
+    "oxipng-bin": "^1.0.0",
+    "pngquant-bin": "^9.0.0",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "sharp": "^0.35.1"
+  },
+  "build": {
+    "appId": "com.worxart.desktop",
+    "productName": "WorxArt",
+    "directories": {
+      "output": "../dist-pack",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "server/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../runtime",
+        "to": "runtime",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../pkgsrc/resources/data",
+        "to": "data"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "WorxArt-${version}-setup.exe",
+      "createDesktopShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}

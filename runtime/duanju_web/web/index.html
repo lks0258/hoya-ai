@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>短剧转剧本</title>
+<style>
+:root{
+  --bg:#f7f7f5; --card:#fff; --line:#e6e5e0; --line2:#d3d1c7;
+  --ink:#1c1c1a; --ink2:#5f5e5a; --ink3:#8a8880;
+  --accent:#534ab7; --accent-bg:#eeedfe;
+  --ok:#0f6e56; --ok-bg:#e1f5ee;
+  --err:#a32d2d; --err-bg:#fcebeb;
+  --warn:#854f0b; --warn-bg:#faeeda;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6;padding:28px 20px}
+.wrap{max-width:1120px;margin:0 auto}
+h1{font-size:20px;font-weight:500;margin-bottom:4px}
+.sub{color:var(--ink2);font-size:13px;margin-bottom:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.card h2{font-size:15px;font-weight:500;margin-bottom:12px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>*{flex:1;min-width:180px}
+label{display:block;font-size:12px;color:var(--ink2);margin-bottom:5px}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;font-size:13px;font-family:inherit;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+textarea{resize:vertical;min-height:70px}
+button{padding:9px 18px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-size:13px;cursor:pointer;font-family:inherit;color:var(--ink)}
+button:hover:not(:disabled){background:var(--bg)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.primary:hover:not(:disabled){background:#43399f}
+.drop{border:2px dashed var(--line2);border-radius:12px;padding:32px;text-align:center;cursor:pointer;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-bg)}
+.drop .big{font-size:14px;margin-bottom:4px}
+.drop .hint{font-size:12px;color:var(--ink3)}
+.pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;background:var(--accent-bg);color:var(--accent)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.err{background:var(--err-bg);color:var(--err)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-bottom:12px}
+.stats b{color:var(--ink);font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.shot{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#000;cursor:zoom-in}
+.shot img{width:100%;display:block}
+.shot .t{position:absolute;left:5px;top:5px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;padding:1px 6px;border-radius:4px}
+.msg{padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.msg.err{background:var(--err-bg);color:var(--err)}
+.msg.ok{background:var(--ok-bg);color:var(--ok)}
+.msg.warn{background:var(--warn-bg);color:var(--warn)}
+.msg.info{background:var(--accent-bg);color:var(--accent)}
+pre.out{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:14px;font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:13px;line-height:1.7;max-height:640px;overflow:auto}
+.bar{height:4px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:99;padding:24px;cursor:zoom-out}
+#lb.on{display:flex}
+#lb img{max-width:100%;max-height:100%;border-radius:8px}
+#lb .cap{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-size:13px}
+.tip{font-size:12px;color:var(--ink3);margin-top:8px}
+.hide{display:none}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+details{margin-top:10px}
+summary{cursor:pointer;font-size:13px;color:var(--ink2);user-select:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>短剧转剧本</h1>
+  <div class="sub">本地抽帧 · 逐帧喂 AI · 直出剧本体或文学剧本。视频不出本机。</div>
+
+  <!-- 1 上传 -->
+  <div class="card">
+    <h2>1 · 选择视频</h2>
+    <div class="drop" id="drop">
+      <div class="big">把视频文件拖到这里，或点击选择</div>
+      <div class="hint">支持 mp4 / mkv / mov 等，HEVC 可直接解</div>
+      <input type="file" id="file" accept="video/*" class="hide" />
+    </div>
+    <div id="filenm" class="tip"></div>
+
+    <div class="row" style="margin-top:14px">
+      <div>
+        <label>外挂字幕（推荐，最准）</label>
+        <input type="file" id="srt" accept=".srt,.ass,.txt,.vtt" />
+        <div class="tip">有字幕文件务必选，没有就用下方 Whisper 转写</div>
+      </div>
+      <div>
+        <label>抽帧密度（帧/秒）</label>
+        <select id="fps">
+          <option value="1">1 fps — 快速概览</option>
+          <option value="2" selected>2 fps — 推荐</option>
+          <option value="3">3 fps — 细密</option>
+        </select>
+      </div>
+      <div>
+        <label>台词来源</label>
+        <select id="srcmode">
+          <option value="srt">有字幕文件 → 导入（最准）</option>
+          <option value="asr">没字幕 → Whisper 离线转写</option>
+          <option value="none">不要台词</option>
+        </select>
+        <div class="tip">选 Whisper 的话，转写完还能在页面上直接校对，不用找 SRT 文件</div>
+      </div>
+    </div>
+    <div id="asrbox" class="hide" style="margin-top:12px">
+      <label>Whisper 提示词（填剧名+行业词提准同音字）</label>
+      <input id="asrprompt" value="短剧、职场、逆袭、总裁、闺蜜、婆婆、误会、离婚、怀孕、医院、办公室、餐厅、酒吧" />
+    </div>
+    <div style="margin-top:14px"><button class="primary" id="btnExtract">开始抽帧</button></div>
+    <div id="exmsg"></div>
+  </div>
+
+  <!-- 2 抽帧结果 -->
+  <div class="card hide" id="cardFrames">
+    <h2>2 · 抽帧结果</h2>
+    <div class="stats" id="frstats"></div>
+    <div id="framesHost">
+      <div class="grid" id="fgrid"></div>
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+        <button id="btnMore">加载更多帧</button>
+        <span class="tip" id="fcount"></span>
+      </div>
+    </div>
+    <details id="linesDet"><summary id="linesSum">查看台词转写全文（可编辑）</summary>
+      <div class="msg info" style="margin-top:8px">Whisper 转写的同音字错误（周杨→周阳这类）直接在这里改，改完点保存，出剧本时就按你改的为准。不用去找 SRT 文件。</div>
+      <textarea class="out" id="linesEdit" style="width:100%;min-height:220px;margin-top:8px;font-family:ui-monospace,'Cascadia Code',Consolas,monospace"></textarea>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+        <button class="primary" id="btnSaveLines">保存修改（之后按此版出剧本）</button>
+        <button id="btnResetLines">撤销修改</button>
+        <span class="tip" id="linesHint"></span>
+      </div>
+      <div id="linesmsg"></div>
+    </details>
+  </div>
+
+  <!-- 3 AI 配置 -->
+  <div class="card hide" id="cardAi">
+    <h2>3 · AI 接口</h2>
+    <div class="msg info">密钥只存在本机浏览器，不写入服务器、不随项目保存。</div>
+    <div class="row">
+      <div>
+        <label>服务商</label>
+        <select id="prov">
+          <option value="gemini">Gemini (支持读图)</option>
+          <option value="kimi">Kimi (支持读图)</option>
+          <option value="openai">OpenAI (支持读图)</option>
+          <option value="anthropic">Claude (支持读图)</option>
+          <option value="custom">自定义 / 12api / new-api 网关</option>
+        </select>
+      </div>
+      <div>
+        <label>模型</label>
+        <input id="model" value="gemini-2.5-flash" />
+        <div class="tip">必须是支持读图（vision）的模型，纯文本模型看不到画面</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div style="flex:2">
+        <label>接口地址 baseUrl</label>
+        <input id="baseUrl" value="https://generativelanguage.googleapis.com/v1beta/openai" />
+      </div>
+      <div>
+        <label>API Key</label>
+        <input id="apiKey" type="password" placeholder="粘贴你的密钥" />
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label>剧本格式</label>
+        <select id="style">
+          <option value="jubenti">剧本体（编号分镜版）</option>
+          <option value="wenxue">文学剧本</option>
+          <option value="both">两份都要</option>
+        </select>
+      </div>
+      <div>
+        <label>每块时长（秒）</label>
+        <select id="chunk">
+          <option value="60">60 秒 — 更稳</option>
+          <option value="90" selected>90 秒 — 推荐</option>
+          <option value="120">120 秒 — 更快</option>
+        </select>
+        <div class="tip">调小更准但调用次数多</div>
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <label>额外要求（可选）</label>
+      <textarea id="notes" placeholder="例如：多写对手戏的情绪细节；女主出场处标注服装颜色"></textarea>
+    </div>
+    <div style="margin-top:14px"><button class="primary" id="btnRun">上传 AI，生成剧本</button></div>
+    <div id="aimsg"></div>
+  </div>
+
+  <!-- 4 结果 -->
+  <div class="card hide" id="cardOut">
+    <h2>4 · 剧本成稿</h2>
+    <div id="outmsg"></div>
+    <pre class="out" id="out"></pre>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button id="btnMd">下载 Markdown</button>
+      <button id="btnDocx">下载 Word</button>
+      <button id="btnCopy">复制全文</button>
+    </div>
+  </div>
+</div>
+
+<div id="lb"><img id="lbi" alt=""><div class="cap" id="lbc"></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const PRESETS={
+  gemini:{baseUrl:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-2.5-flash'},
+  kimi:{baseUrl:'https://api.moonshot.cn/v1',model:'kimi-latest'},
+  openai:{baseUrl:'https://api.openai.com/v1',model:'gpt-4o'},
+  anthropic:{baseUrl:'https://api.anthropic.com/v1',model:'claude-opus-4-20250514'},
+};
+let JOB=null, FRAMES=[], SHOWN=0, SCRIPT='';
+
+// 拖拽
+const drop=$('drop'), fileInput=$('file');
+drop.onclick=()=>fileInput.click();
+fileInput.onchange=e=>{const f=e.target.files[0]; if(f) pick(f);};
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0]; if(f) pick(f);});
+function pick(f){drop.querySelector('.big').textContent=f.name; $('filenm').textContent=`已选择：${f.name}（${(f.size/1048576).toFixed(1)} MB）`;}
+$('srcmode').onchange=()=>{$('asrbox').classList.toggle('hide',$('srcmode').value!=='asr');};
+$('prov').onchange=()=>{const p=PRESETS[$('prov').value]; if(p){$('baseUrl').value=p.baseUrl; $('model').value=p.model;}};
+
+function msg(el,txt,kind){const d=$(el); d.innerHTML=txt?`<div class="msg ${kind}">${txt}</div>`:'';}
+
+// 抽帧
+$('btnExtract').onclick=async()=>{
+  const f=fileInput.files[0];
+  if(!f){msg('exmsg','请先选择视频文件','err');return;}
+  const mode=$('srcmode').value;
+  if(mode==='srt' && !$('srt').files[0]){msg('exmsg','选了「用外挂字幕」但没选字幕文件，请改用 Whisper 或选文件','err');return;}
+  const btn=$('btnExtract'); btn.disabled=true;
+  msg('exmsg','<span class="spin"></span> 正在抽帧…视频较长时需要几十秒，请勿关闭页面','info');
+  const fd=new FormData(); fd.append('video',f);
+  fd.append('fps',$('fps').value);
+  fd.append('wantStrips','true');
+  if(mode==='srt') fd.append('srt',$('srt').files[0]);
+  else if(mode==='asr'){fd.append('useAsr','true'); fd.append('asrPrompt',$('asrprompt').value);}
+  try{
+    const r=await fetch('/api/extract',{method:'POST',body:fd});
+    const j=await r.json();
+    if(!r.ok) throw new Error(j.detail||'抽帧失败');
+    JOB=j.jobId;
+    const src={srt:'外挂字幕',whisper:'Whisper 转写',none:'无台词'}[j.linesSource]||j.linesSource;
+    msg('exmsg',`完成：<b>${j.frameCount}</b> 帧 · ${j.stripCount} 字幕条 · 台词 <b>${j.lineCount}</b> 条（${src}）· ${j.duration} 秒`,'ok');
+    $('cardFrames').classList.remove('hide'); $('cardAi').classList.remove('hide');
+    SHOWN=0; FRAMES=[]; loadFrames(true);
+    loadLines();
+  }catch(e){ msg('exmsg','抽帧失败：'+e.message,'err'); }
+  finally{ btn.disabled=false; }
+};
+
+// 帧图可视化
+async function loadFrames(reset){
+  if(reset){FRAMES=[];SHOWN=0;$('fgrid').innerHTML='';}
+  const off=FRAMES.length;
+  const r=await fetch(`/api/job/${JOB}?offset=${off}&limit=60`);
+  const j=await r.json();
+  if(j.status!=='ready'){msg('exmsg','任务状态：'+(j.status||'未知')+(j.error?'，'+j.error:''),'err');return;}
+  if(reset){
+    const v=j.videoInfo||{};
+    $('frstats').innerHTML=`<span>视频 <b>${esc(j.videoName)}</b></span><span>时长 <b>${(v.duration||0).toFixed(1)}</b> 秒</span><span>原始 <b>${v.width}×${v.height}</b> (${esc(v.codec||'')})</span><span id="lineStat">台词 <b>${j.lineCount}</b> 条</span>`;
+    window.__info=v;
+  }
+  j.frames.forEach(f=>FRAMES.push(f));
+  const g=$('fgrid');
+  FRAMES.slice(SHOWN).forEach(f=>{
+    const d=document.createElement('div'); d.className='shot';
+    d.innerHTML=`<img loading="lazy" src="${f.url}" alt=""><span class="t">${f.t.toFixed(2)}s</span>`;
+    d.onclick=()=>zoom(f);
+    g.appendChild(d);
+  });
+  SHOWN=FRAMES.length;
+  $('fcount').textContent=`已显示 ${SHOWN} / ${j.frameTotal} 帧`;
+  $('btnMore').classList.toggle('hide',SHOWN>=j.frameTotal);
+}
+$('btnMore').onclick=()=>loadFrames(false);
+function zoom(f){$('lbi').src=f.url;$('lbc').textContent=`${f.t.toFixed(2)} 秒`;$('lb').classList.add('on');}
+$('lb').onclick=()=>$('lb').classList.remove('on');
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('lb').classList.remove('on');});
+
+let LINES_ORIG='';
+
+async function loadLines(){
+  const r=await fetch(`/api/lines/${JOB}`);
+  if(!r.ok)return;
+  const j=await r.json();
+  if(!j.count){$('linesDet').classList.add('hide');return;}
+  $('linesDet').classList.remove('hide');
+  LINES_ORIG=j.segments.map(s=>`[${String(s.start).padStart(6)}s → ${String(s.end).padStart(6)}s]  ${s.text}`).join('\n');
+  $('linesEdit').value=LINES_ORIG;
+  updLineHint(j.source);
+}
+function updLineHint(src){
+  const label={srt:'外挂字幕（权威，一般不用改）',whisper:'Whisper 转写（建议对照画面改同音字）',manual:'已人工校对（按此版出剧本）'}[src]||src;
+  $('linesHint').textContent='当前来源：'+label;
+}
+$('btnSaveLines').onclick=async()=>{
+  const btn=$('btnSaveLines'); btn.disabled=true;
+  try{
+    const r=await fetch(`/api/lines/${JOB}`,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:$('linesEdit').value}),
+    });
+    const j=await r.json();
+    if(!r.ok) throw new Error(j.detail||'保存失败');
+    msg('linesmsg',`已保存 ${j.count} 条。之后生成剧本就按你改的这版为准（逐字原则）。`,'ok');
+    updLineHint('manual');
+    const ls=document.getElementById('lineStat');
+    if(ls) ls.innerHTML=`台词 <b>${j.count}</b> 条（已校对）`;
+  }catch(e){ msg('linesmsg','保存失败：'+e.message,'err'); }
+  finally{ btn.disabled=false; }
+};
+$('btnResetLines').onclick=()=>{
+  $('linesEdit').value=LINES_ORIG;
+  msg('linesmsg','已撤销未保存的修改（服务器上仍是之前保存的版本）','info');
+};
+
+// 生成剧本
+$('btnRun').onclick=async()=>{
+  if(!JOB){msg('aimsg','请先抽帧','err');return;}
+  if(!$('apiKey').value.trim()){msg('aimsg','请填 API Key','err');return;}
+  const btn=$('btnRun'); btn.disabled=true;
+  const dur=window.__info?.duration||0;
+  const n=Math.max(1,Math.ceil(dur/Number($('chunk').value)));
+  msg('aimsg',`<span class="spin"></span> 正在分 ${n} 块上传分析…每块都要模型读图，总耗时约 ${n*20} 秒起`,'info');
+  const fd=new FormData();
+  fd.append('job_id',JOB);
+  fd.append('req',JSON.stringify({
+    ai:{baseUrl:$('baseUrl').value.trim(),apiKey:$('apiKey').value.trim(),model:$('model').value.trim(),timeoutSeconds:900},
+    style:$('style').value, extraNotes:$('notes').value, chunkSeconds:Number($('chunk').value),
+  }));
+  try{
+    const r=await fetch('/api/analyze',{method:'POST',body:fd});
+    const j=await r.json();
+    if(!r.ok) throw new Error(j.detail||'生成失败');
+    SCRIPT=j.script;
+    let m=`完成：共 ${j.chunkCount} 块${j.merged?'，已合并为整集剧本':'（单块，无需合并）'}`;
+    if(j.errors?.length) m+=`<br><span style="color:var(--warn)">部分块失败：${j.errors.map(esc).join('<br>')}</span>`;
+    msg('aimsg',m,j.errors?.length?'warn':'ok');
+    $('out').textContent=SCRIPT;
+    $('cardOut').classList.remove('hide');
+    msg('outmsg','','');
+    $('cardOut').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){ msg('aimsg','生成失败：'+e.message,'err'); }
+  finally{ btn.disabled=false; }
+};
+
+// 导出
+async function dl(fmt){
+  if(!SCRIPT)return;
+  const fd=new FormData();
+  fd.append('job_id',JOB||''); fd.append('script',SCRIPT); fd.append('fmt',fmt);
+  const r=await fetch('/api/export',{method:'POST',body:fd});
+  if(!r.ok){alert('导出失败：'+(await r.text()).slice(0,200));return;}
+  const blob=await r.blob(), url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url;
+  a.download=(JOB?'剧本':'')+(fmt==='docx'?'.docx':'.md');
+  a.click(); URL.revokeObjectURL(url);
+}
+$('btnMd').onclick=()=>dl('md');
+$('btnDocx').onclick=()=>dl('docx');
+$('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(SCRIPT);msg('outmsg','已复制全文','ok');}catch(e){msg('outmsg','复制失败，请手动选中复制','err');}};
+
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+</script>
+</body>
+</html>
