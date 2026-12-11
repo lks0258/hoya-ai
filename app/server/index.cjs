@@ -7,6 +7,7 @@ const { getAppRoot, getDataDir } = require('./paths.cjs');
 const { DEFAULT_PORT, DEFAULT_HOST } = require('./default-port.cjs');
 const { createRecordsStore } = require('./records-store.cjs');
 const { createThumbService } = require('./thumb.cjs');
+const { mountCharactersApi } = require('./characters-api.cjs');
 
 const app = express();
 const PORT = Number(process.env.PORT) || DEFAULT_PORT;
@@ -1715,7 +1716,27 @@ function nextRecordId() {
 }
 
 app.post('/api/generate', (req, res) => {
-  const { modelId, modelName, gradient, prompt, templatePrompt, templateTip, templateName, ratio, resolution, gptCustomSize, quality, version, count, refImages, refNames, refCount, mjParams, skipGenerate, channel } = req.body;
+  // 角色一致性注入（v3.1）：characterId 存在时，定妆图并入参考图、锚点词并入提示词。
+  // 在解构前改写 req.body，下游所有 provider 分支（gpt/nano/mj/grok）自动生效。
+  if (req.body?.characterId) {
+    const ch = charactersStore.find(String(req.body.characterId));
+    if (ch) {
+      const bodyRefs = Array.isArray(req.body.refImages) ? req.body.refImages : [];
+      const bodyNames = Array.isArray(req.body.refNames) ? req.body.refNames : [];
+      const chRefs = (ch.refs || []).filter((u) => typeof u === 'string' && u);
+      const chNames = (ch.refNames && ch.refNames.length === chRefs.length)
+        ? ch.refNames
+        : chRefs.map((u, i) => `${ch.name}-定妆${i + 1}`);
+      req.body.refImages = [...chRefs, ...bodyRefs].slice(0, 14);
+      req.body.refNames = [...chNames, ...bodyNames].slice(0, 14);
+      req.body.refCount = req.body.refImages.length;
+      if (ch.promptAnchor) {
+        req.body.prompt = `${ch.promptAnchor.trim()}\n${String(req.body.prompt || '').trim()}`.trim();
+      }
+      req.body.characterName = ch.name;
+    }
+  }
+  const { modelId, modelName, gradient, prompt, templatePrompt, templateTip, templateName, ratio, resolution, gptCustomSize, quality, version, count, refImages, refNames, refCount, mjParams, skipGenerate, channel, characterName } = req.body;
   const gptChannelRaw = isChannelModel(modelId) ? normalizeGptChannel(channel) : undefined;
   let gptChannel = gptChannelRaw;
   if (isGptImage25Model(modelId)) {
@@ -1794,6 +1815,7 @@ app.post('/api/generate', (req, res) => {
     refCount: refCount || 0,
     refs,
     refNames: names,
+    characterName: characterName || undefined,
     count: modelId === 'gpt-image-2' && gptChannel === 'lingwu' ? 1 : taskCount,
     images: [],
     status,
@@ -2052,6 +2074,9 @@ app.get('/api/download', async (req, res) => {
 
 app.use('/data/images', express.static(IMG_DIR));
 app.use('/data/refs', express.static(REF_DIR));
+
+// 角色一致性库（v3.1）：CRUD + 定妆图静态托管，须在下方 DIST 静态托管与 SPA 兜底路由之前挂载
+const { store: charactersStore } = mountCharactersApi(app, { dataDir: DATA_DIR });
 
 const DIST = path.join(APP_ROOT, 'dist');
 if (fs.existsSync(DIST)) {
