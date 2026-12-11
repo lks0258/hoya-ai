@@ -198,19 +198,32 @@
   }
 
   var ensuring = false;
+  /** 把 leaf 锚点向上爬到「包含提示词框的列容器」的直接子级，保证条插在主列顶层而非小标题行内 */
+  function blockAnchor(anchor) {
+    var el = anchor;
+    while (el && el.parentElement && el.parentElement !== document.body) {
+      if (el.parentElement.querySelector('textarea')) return el;
+      el = el.parentElement;
+    }
+    return anchor;
+  }
   function ensureBar() {
     if (ensuring) return;
     ensuring = true;
-    var anchor = findAnchor();
-    if (!anchor) {
+    var leaf = findAnchor();
+    if (!leaf) {
       var bar = document.getElementById(BAR_ID);
       if (bar) bar.style.display = 'none';
       ensuring = false;
       return;
     }
     ensureStyle();
+    var anchor = blockAnchor(leaf);
     var bar = document.getElementById(BAR_ID);
-    if (bar && anchor.parentNode && anchor.previousElementSibling === bar) {
+    // 位置稳定判定：只要本条在锚点之前且同级（中间可隔其他注入条，如提示词工坊条），不再移动，
+    // 避免与其它注入脚本的 MutationObserver 互相挤位引发 DOM 抖动
+    if (bar && bar.parentNode === anchor.parentNode &&
+        (anchor.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_PRECEDING)) {
       bar.style.display = '';
       renderBarOptions();
       ensuring = false;

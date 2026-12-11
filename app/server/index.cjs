@@ -8,6 +8,7 @@ const { DEFAULT_PORT, DEFAULT_HOST } = require('./default-port.cjs');
 const { createRecordsStore } = require('./records-store.cjs');
 const { createThumbService } = require('./thumb.cjs');
 const { mountCharactersApi } = require('./characters-api.cjs');
+const { mountPromptsApi } = require('./prompts-api.cjs');
 
 const app = express();
 const PORT = Number(process.env.PORT) || DEFAULT_PORT;
@@ -2077,6 +2078,9 @@ app.use('/data/refs', express.static(REF_DIR));
 
 // 角色一致性库（v3.1）：CRUD + 定妆图静态托管，须在下方 DIST 静态托管与 SPA 兜底路由之前挂载
 const { store: charactersStore } = mountCharactersApi(app, { dataDir: DATA_DIR });
+
+// 提示词工坊（v3.2）：插槽模板 + 片段库 + 组装接口
+mountPromptsApi(app, { dataDir: DATA_DIR, charactersStore });
 
 const DIST = path.join(APP_ROOT, 'dist');
 if (fs.existsSync(DIST)) {
