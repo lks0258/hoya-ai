@@ -7,7 +7,6 @@ const { getAppRoot, getDataDir } = require('./paths.cjs');
 const { DEFAULT_PORT, DEFAULT_HOST } = require('./default-port.cjs');
 const { createRecordsStore } = require('./records-store.cjs');
 const { createThumbService } = require('./thumb.cjs');
-const { mountCanvasApi } = require('./canvas-api.cjs');
 
 const app = express();
 const PORT = Number(process.env.PORT) || DEFAULT_PORT;
@@ -2053,10 +2052,6 @@ app.get('/api/download', async (req, res) => {
 
 app.use('/data/images', express.static(IMG_DIR));
 app.use('/data/refs', express.static(REF_DIR));
-
-// 画布 API（open-canvas 集成）：必须在下方 DIST 静态托管与 SPA 兜底路由之前挂载，
-// 否则 /api/canvas/* 会被 app.get('*') 捕获并返回 index.html。
-mountCanvasApi(app);
 
 const DIST = path.join(APP_ROOT, 'dist');
 if (fs.existsSync(DIST)) {

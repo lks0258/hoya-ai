@@ -1,7 +1,7 @@
 {
   "name": "worxart",
   "private": true,
-  "version": "1.6.2",
+  "version": "3.0.0",
   "description": "WorxArt 多模型 AI 图像创作平台",
   "author": "WorxArt",
   "main": "electron/main.cjs",
@@ -33,13 +33,6 @@
       "package.json"
     ],
     "extraResources": [
-      {
-        "from": "../runtime",
-        "to": "runtime",
-        "filter": [
-          "**/*"
-        ]
-      },
       {
         "from": "../pkgsrc/resources/data",
         "to": "data"
