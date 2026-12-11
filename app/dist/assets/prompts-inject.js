@@ -246,6 +246,7 @@
     p.id = PANEL_ID;
     document.body.appendChild(p);
     migrateLegacy()
+      .then(function () { return refreshCharacters(); })
       .then(function () { return loadAll(); })
       .then(function () { renderPanel(); })
       .catch(function (e) { toast(e.message, false); });
@@ -459,26 +460,40 @@
       });
     });
 
-    var lastPrompt = '';
-    document.getElementById('hoya-ws-compose').addEventListener('click', function () {
+    var composeTimer = null;
+    function doCompose() {
       api('POST', API + '/compose', { templateId: tpl.id, values: state.values })
         .then(function (r) {
-          lastPrompt = r.prompt;
           document.getElementById('hoya-ws-preview').textContent = r.prompt;
           document.getElementById('hoya-ws-miss').textContent =
             r.missing.length ? '未填写的槽：' + r.missing.map(function (m) { return '{' + m + '}'; }).join('、') + '（将保留原样）' : '';
         })
         .catch(function (e) { toast(e.message, false); });
-    });
+    }
+    function scheduleCompose() {
+      if (composeTimer) clearTimeout(composeTimer);
+      composeTimer = setTimeout(doCompose, 400);
+    }
+    document.getElementById('hoya-ws-compose').addEventListener('click', doCompose);
     document.getElementById('hoya-ws-apply').addEventListener('click', function () {
-      if (!lastPrompt) {
-        toast('请先点击「组装预览」', false);
-        return;
-      }
-      if (applyToPrompt(lastPrompt)) {
-        toast('已应用到提示词', true);
-        closePanel();
-      }
+      // 应用时当场组装最新值，不依赖预览状态
+      api('POST', API + '/compose', { templateId: tpl.id, values: state.values })
+        .then(function (r) {
+          if (r.missing.length && !confirm('还有未填写的槽：' + r.missing.map(function (m) { return '{' + m + '}'; }).join('、') + '，将保留 {槽名} 原样。仍要应用吗？')) return;
+          if (applyToPrompt(r.prompt)) {
+            toast('已应用到提示词', true);
+            closePanel();
+          }
+        })
+        .catch(function (e) { toast(e.message, false); });
+    });
+    // 插槽变化后自动预览（防抖 400ms）
+    p.querySelectorAll('[data-slot],[data-slot-char]').forEach(function (el) {
+      el.addEventListener('input', scheduleCompose);
+      el.addEventListener('change', scheduleCompose);
+    });
+    p.querySelectorAll('[data-snip]').forEach(function (btn) {
+      btn.addEventListener('click', scheduleCompose);
     });
   }
 
